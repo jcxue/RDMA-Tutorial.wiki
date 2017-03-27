@@ -7,20 +7,16 @@ latency compared to traditional TCP/IP based networks. RDMA has been widely used
 
 This tutorial servers as a brief summary of the contents from the following links, which have more details and code examples:
  
-* RDMAMojo 
+* [RDMAMojo](http://www.rdmamojo.com/) 
     + Gives great explanations of RDMA interfaces and code snippets on how to use them.
-    + http://www.rdmamojo.com/
 
-
-* Mellanox OFED source
+* [Mellanox OFED source](http://www.mellanox.com/page/products_dyn?product_family=26&mtag=linux_sw_drivers)
     + Example code demonstrating the latest software/hardware features can be found within libibverbs*/examples 
       and perftest*
-    + http://www.mellanox.com/page/products_dyn?product_family=26&mtag=linux_sw_drivers
 
 * Mellanox OFED manual
 
-* RDMA Aware Networks Programming User Manual
-    + https://www.mellanox.com/related-docs/prod_software/RDMA_Aware_Programming_user_manual.pdf
+* [RDMA Aware Networks Programming User Manual](https://www.mellanox.com/related-docs/prod_software/RDMA_Aware_Programming_user_manual.pdf)
 
 ## RDMA basic concepts
 
@@ -109,7 +105,7 @@ if (wc[i].opcode == IBV_WC_RECV) {
 }
 ```
 
-Since the completion events of the writes are not relevant, we can get ride of the notification of such events by not setting ```send_flags``` (the default behavior is not signaled), as shown in ```post_write_unsignaled``` in "ib.c". However, we can not use unsignaled sends all the time. Under the current libverbs implementation, a send operation is only considered to be completed when a completion event of this operation is generated and polled from the CQ. If one kept posting unsignaled sends, the send queue will eventually be full because none of these operations would be thought as completed and hence they are stay in the send queue; and as a result, no more sends can be posted to the send queue. The same situation also happens when one uses signaled sends but not polling any completion events from the CQ. As a result, a common practice is to use **selective signaling**, where a signaled send is posted once in a while, and the completion event is polled from the CQ. After the completion event of signaled send is polled from CQ, all previous sends are considered to be completed and thus are removed from the send queue. Unsignaled sends have less overhead compared to signaled sends, therefore, selective signaling tends to have better performance. A more detailed discussion can be found in: http://www.rdmamojo.com/2014/06/30/working-unsignaled-completions/
+Since the completion events of the writes are not relevant, we can get ride of the notification of such events by not setting ```send_flags``` (the default behavior is not signaled), as shown in ```post_write_unsignaled``` in "ib.c". However, we can not use unsignaled sends all the time. Under the current libverbs implementation, a send operation is only considered to be completed when a completion event of this operation is generated and polled from the CQ. If one kept posting unsignaled sends, the send queue will eventually be full because none of these operations would be thought as completed and hence they are stay in the send queue; and as a result, no more sends can be posted to the send queue. The same situation also happens when one uses signaled sends but not polling any completion events from the CQ. As a result, a common practice is to use **selective signaling**, where a signaled send is posted once in a while, and the completion event is polled from the CQ. After the completion event of signaled send is polled from CQ, all previous sends are considered to be completed and thus are removed from the send queue. Unsignaled sends have less overhead compared to signaled sends, therefore, selective signaling tends to have better performance. A more detailed discussion can be found [here](http://www.rdmamojo.com/2014/06/30/working-unsignaled-completions/)
 
 #### reset receiving memory regions
 
