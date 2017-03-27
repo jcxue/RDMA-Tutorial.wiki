@@ -15,6 +15,7 @@ This tutorial servers as a brief summary of the contents from the following link
       and perftest*
 
 * Mellanox OFED manual
+    + Google search for the latest version
 
 * [RDMA Aware Networks Programming User Manual](https://www.mellanox.com/related-docs/prod_software/RDMA_Aware_Programming_user_manual.pdf)
 
