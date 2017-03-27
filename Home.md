@@ -27,7 +27,7 @@ QP in order to talk to each other.
 
 There are three different types of QP: RC (Reliable Connection), UC (Unreliable Connection) and UD (Unreliable Datagram). A more recent optimization from Mellanox introduces DCT (Dynamically Connected Transport) to solve the QP scalability problem. 
 
-If QP is connected (RC or UC), each QP can only talk to ***ONE other*** QP. Otherwise, if QP is created as UD or DCT, the QP is able to talk ***ANY other*** QPs. A more detailed discussion on how to choose the type of QP can be 
+If QP is connected (RC or UC), each QP can only talk to ***ONE other*** QP. Otherwise, if QP is created as UD or DCT, the QP is able to talk to ***ANY other*** QPs. A more detailed discussion on how to choose the type of QP can be 
 found later in [Choice of QP types](#choice-of-qp-types).   
 
 ### Verbs
@@ -47,7 +47,10 @@ has higher raw performance; On the other hand, channel semantics involves less p
 
 We start off with a simple example only involves two nodes: a server and a client. Messages are ping-ponged between the server and client, while the client initiates the sending of the messages. This simple example is used to demonstrate the common process of setting up connection using IB. (In this tutorial, we use RDMA and IB interchangeably since IB, short for Infiniband, is one of the most popular hardware implementation of RDMA technology). In this first example, we use RC QP and Send/Receive verbs.
 
+To checkout example 1, use ```git checkout 65893ec```.
+
 ### Common steps to setup IB connection
+Check the implementation of function ```setup_ib``` in "setup_ib.c" for more details.
 
 * Step 1: Get IB context ```struct ibv_context```
 
@@ -78,14 +81,15 @@ way to notify the programmer that the operation is complete. Completion queue ca
 
     Now QPs are created, they need to know whom they are talking to. IB needs to use out-of-band communication to connect QP. Commonly, Sockets are used to exchange QP related information. In the case of channel semantics (send/recv), only two pieces of information need to be exchanged in order to connect QP: ```lid``` from ```struct ibv_port_attr``` and ```qp_num``` from ```struct ibv_qp```. After ```lid``` and ```qp_num``` has been received, QP state can be changed from INIT to RTR (ready to receive) and then to RTS (ready to send) by calling ```ibv_modify_qp```
 
-Check the implementation of function ```setup_ib``` in "setup_ib.c" for more details.
-
 ### minor tweaks
 
 Default setup for Example 1 is to use 64B message and ping-pong one message a time. Now, 
 we modify the command line arguments to introduce two more input parameters: ***msg_size*** and ***num_concurr_msgs***. The meaning of ***msg_size*** is straightforward. The other parameter, ***num_concurr_msgs***, defines how many messages can be sent at the same time. By varying the message sizes and number of concurrent messages, a figure similar to the one below can be generated. 
 
+To checkout this example, use ```git checkout e1570c6```.
+
 Generally speaking, by using small message size and large number of concurrent messages, it is more likely to saturate the NIC hardware (in terms of operations per second, NOT bytes per second. To have a higher bandwidth number (B/s), large message size should be used), and hence, has a higher throughput number. The downside of having a large number of concurrent messages is that it would potentially consumes more memory.
+
 
 ## Example 2: use RDMA write
 
