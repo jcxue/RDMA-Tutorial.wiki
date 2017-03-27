@@ -45,9 +45,9 @@ has higher raw performance; On the other hand, channel semantics involves less p
 
 ## Example 1: use RDMA send/recv
 
-We start off with a simple example only involves two nodes: a server and a client. Messages are ping-ponged between the server and client, while the client initiates the sending of the messages. This simple example is used to demonstrate the common process of setting up connection using IB. (In this tutorial, we use RDMA and IB interchangeably since IB, short for Infiniband, is one of the most popular hardware implementation of RDMA technology). In this first example, we use RC QP and Send/Receive verbs.
+```git checkout 65893ec```
 
-To checkout example 1, use ```git checkout 65893ec```.
+We start off with a simple example only involves two nodes: a server and a client. Messages are ping-ponged between the server and client, while the client initiates the sending of the messages. This simple example is used to demonstrate the common process of setting up connection using IB. (In this tutorial, we use RDMA and IB interchangeably since IB, short for Infiniband, is one of the most popular hardware implementation of RDMA technology). In this first example, we use RC QP and Send/Receive verbs.
 
 ### Common steps to setup IB connection
 Check the implementation of function ```setup_ib``` in "setup_ib.c" for more details.
@@ -83,20 +83,28 @@ way to notify the programmer that the operation is complete. Completion queue ca
 
 ### minor tweaks
 
+```git checkout e1570c6```
+
 Default setup for Example 1 is to use 64B message and ping-pong one message a time. Now, 
-we modify the command line arguments to introduce two more input parameters: ***msg_size*** and ***num_concurr_msgs***. The meaning of ***msg_size*** is straightforward. The other parameter, ***num_concurr_msgs***, defines how many messages can be sent at the same time. By varying the message sizes and number of concurrent messages, a figure similar to the one below can be generated. 
+we modify the command line arguments to introduce two more input parameters: ***msg_size*** and ***num_concurr_msgs***. The meaning of ***msg_size*** is straightforward. The other parameter, ***num_concurr_msgs***, defines how many messages can be sent at the same time.
 
-To checkout this example, use ```git checkout e1570c6```.
+[[images/1.png]]
 
-Generally speaking, by using small message size and large number of concurrent messages, it is more likely to saturate the NIC hardware (in terms of operations per second, NOT bytes per second. To have a higher bandwidth number (B/s), large message size should be used), and hence, has a higher throughput number. The downside of having a large number of concurrent messages is that it would potentially consumes more memory.
+As shown in figure above, generally speaking, by using small message size and large number of concurrent messages, it is more likely to saturate the NIC hardware (in terms of operations per second, NOT bytes per second. To have a higher bandwidth number (B/s), large message size should be used), and hence, has a higher throughput number. The downside of having a large number of concurrent messages is that it would potentially consumes more memory.
 
 
 ## Example 2: use RDMA write
 
+```git checkout f73736e```
+
 In this example, we demonstrate how to implement the same echo benchmark as example 1 but using RDMA write. Now the sender needs to know where to write the message on the receiver's end. As a result, two more pieces of information need to be exchanged during QP connection: **rkey** and **raddr**. **rkey** is the key of the receiver's memory region, and **raddr** is the receiver's memory address the sender will write the message to.
 
-In the previous example, the incoming messages are detected by polling the completion queue: a completed event for a posted receive indicates a newly incoming message. Since RDMA write is one-sided communication primitive, such that the receiver does not need to pre-post receives for the incoming messages. In this example, we demonstrate a different way of detecting incoming messages. We assume all messages are of the same content: **"AA..A"**, whose length is determined by **msg_size**. For instance, to detect the first incoming message, one needs to poll two memory locations: **raddr** and **raddr + msg_size - 1**. As soon as the content of these two memory locations turn into **'A'**, the first incoming message is received. 
+In the previous example, the incoming messages are detected by polling the completion queue: a completed event for a posted receive indicates a newly incoming message. Since RDMA write is one-sided communication primitive, such that the receiver is not notified for the incoming messages. In this example, we demonstrate a different way of detecting incoming messages. We assume all messages are of the same content: **"AA..A"**, whose length is determined by **msg_size**. For instance, to detect the first incoming message, one needs to poll two memory locations: **raddr** and **raddr + msg_size - 1**. As soon as the content of these two memory locations turn into **'A'**, the first incoming message is received. You will find the following code snippet in both "client.c" and "server.c", which is used to detect incoming messages.
 
+```
+while ((*msg_start != 'A') && (*msg_end != 'A')) {
+}
+```
 ### more details
 
 #### selective signaling
@@ -109,11 +117,11 @@ if (wc[i].opcode == IBV_WC_RECV) {
 }
 ```
 
-Since the completion events of the writes are not relevant, we can get ride of the notification of such events by not setting ```send_flags``` (the default behavior is not signaled), as shown in ```post_write_unsignaled``` in "ib.c". However, we can not use unsignaled sends all the time. Under the current libverbs implementation, a send operation is only considered to be completed when a completion event of this operation is generated and polled from the CQ. If one kept posting unsignaled sends, the send queue will eventually be full because none of these operations would be thought as completed and hence they are stay in the send queue; and as a result, no more sends can be posted to the send queue. The same situation also happens when one uses signaled sends but not polling any completion events from the CQ. As a result, a common practice is to use **selective signaling**, where a signaled send is posted once in a while, and the completion event is polled from the CQ. After the completion event of signaled send is polled from CQ, all previous sends are considered to be completed and thus are removed from the send queue. Unsignaled sends have less overhead compared to signaled sends, therefore, selective signaling tends to have better performance. A more detailed discussion can be found [here](http://www.rdmamojo.com/2014/06/30/working-unsignaled-completions/)
+Since the completion events of the sends are not relevant, we can get ride of the notification of such events by not setting ```send_flags``` (the default behavior is not signaled), as shown in ```post_write_unsignaled``` in "ib.c". However, we can not use unsignaled sends all the time. Under the current libverbs implementation, a send operation is only considered to be completed when a completion event of this operation is generated and polled from the CQ. If one kept posting unsignaled sends, the send queue will eventually be full because none of these operations would be thought as completed and hence they remain in the send queue; and as a result, no more sends can be posted to the send queue. It also happens when one uses signaled sends but not polling any completion events from the CQ. As a result, a common practice is to use **selective signaling**, where a signaled send is posted once in a while, and then poll its completion event from the CQ. After the completion event of the signaled send is polled from CQ, all previous sends are considered to be completed and thus are removed from the send queue. Unsignaled sends have less overhead compared to signaled sends, therefore, selective signaling tends to have better performance. A more detailed discussion can be found [here](http://www.rdmamojo.com/2014/06/30/working-unsignaled-completions/)
 
 #### reset receiving memory regions
 
-As we have discussed earlier, the detection of a newly incoming message is by polling memory locations till they turn into the specific content one expected. In practice, the memory region will be reused once the message has been processed. As a result, as soon as the message has been processed, we need to reset the memory region such that it does not contain the old message. 
+As we have discussed earlier, the detection of a newly incoming message is by polling memory locations till they turn into the specific content ('A' in our example). In practice, the memory region will be reused once the message has been processed. As a result, as soon as the message has been processed, we need to reset the memory region such that it does not contain the old message. 
 
 
 ## Example 3: common optimization techniques
@@ -121,6 +129,8 @@ As we have discussed earlier, the detection of a newly incoming message is by po
 In the previous example, we demonstrate one optimization technique: selective signaling. In the following, we will discuss two more: message inlining and batching. 
 
 ### message inlining
+
+```git checkout 1b460c2```
 
 To post a send (or write), a work request (WR),  ```ibv_send_wr```, needs to be prepared before it is passed on to ```ibv_post_send```. WR stores a pointer pointing to the memory region containing the message would be sent to the receiver. The successful return of a ```ibv_post_send``` function call only indicates that such work request has been passed down to the NIC and stored within the send queue. When the work request is later being pulled out from the send queue and processed, the NIC follows the pointer to find the memory region and copy out the message to be sent. Therefore, it involves two round trips between the NIC and the host memory: first WR to NIC, then message to NIC. 
 
@@ -131,14 +141,21 @@ To enable inlined message. Two places need to be modified: first, add ```max_inl
 
 ### message batching
 
+```git checkout d7dd63e```
+
 There are two different ways that CPU communicates with the NIC: MMIO and DMA. When calling ```ibv_post_send```, the CPU uses MMIO to write WR to the NIC memory; and when the NIC starts to process the WR and needs to copy the message body by following the pointer, it uses DMA. Generally speaking, DMA is more efficient compared to MMIO. 
 
 If one needs to send out N messages, a common practice is call ```ibv_post_send``` N times, and each time CPU uses MMIO to write WR to NIC memory. A different approach is to use a link list of WRs where ```ibv_post_send``` is called only once to write the head of the WR list to the NIC using MMIO, and the NIC reads the rest of the WRs using DMA. This second approach is called batching which is more efficient than the first approach.
 
 However, if one needs to send out multiple messages to different destinations, thus involves more than one QPs, these messages cannot be batched. Under this constraint, messages can be batched must use the same QP. Therefore, there exists an alternative approach: if those outgoing messages are sent to the same QP, packing these messages into one big message at the sender and unpack them at the receiver. Sending one big message is even more efficient than batching. However, it involves packing and unpacking at both ends. We will not discuss this approach further in this tutorial. 
 
+In the following figure, we show how the batch size affects throughput performance. The data are collected using 8B messages and maximum of 64 concurrent messages.
+
+[[images/3.png]]
 
 ## Example 4: use SRQ
+
+```git checkout ec2a4db```
 
 Shared receive queue (SRQ) is introduced to improve memory efficiency by allowing one receive queue being shared among different QPs. Before SRQ is introduced, each QP needs to create its own receive queue. Imaging a case where 100s or even 1000s of QPs need to be created, which is not uncommon for real world applications, the same number of receive queues need to allocated that leads to potential huge memory wastage. The reason is that although one node may need to talk to 100s or 1000s other nodes, it is uncommon for it to talk to all the nodes at the same time, which means among those 100s or 1000s receive queues, only a few being used at a particular time. With the introduction of the SRQ, the number of receive queues no longer grows linearly with the number of QPs.
 
@@ -147,6 +164,10 @@ SRQ is created using ```ibv_create_srq```. When QP is created, specify the SRQ t
 When SRQ is used, the source of the incoming message is implicit. There are multiple ways to determine the source of the incoming message, the solution adopted by this tutorial is by embedding the rank of the QP inside the ```imm_data```, which is a 4B data sent along with the actual message. In order to send message along with a ```imm_data``` field, the ```ibv_send_wr.op_code``` needs to be set to ```IBV_WR_SEND_WITH_IMM```.
 
 One big limitation of SRQ is that a single SRQ only supports one message size, which is fundamental, because receives are served in FIFO order. To deal messages of variable sizes, either use one SRQ which accommodates the maximum message size or multiple SRQs each accommodates a different message size.
+
+A comparison of the throughput performance for different optimization techniques is shown in the following figure. Data are collected using 8B messages (for write batch, batch size is chosen to be 4). Write performs better than send/recv. Write inline and write are similar, while batching has better performance when the number of concurrent messages is small.
+
+[[images/2.png]]
 
 
 ## Example 5: use DCT
