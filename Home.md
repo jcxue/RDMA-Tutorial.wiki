@@ -183,15 +183,15 @@ With no experience with DCT, we focus our discussion on choice between RC (Relia
 
 There are a few constrains when using UD:
 
-* Maximum message size is limited by MTU. Modern RDMA compatible NICs supports MTU of size 2KB or 4KB, which means message of size larger than 4KB needs to be broken down into smaller ones at sender and re-assembled at the receiver. It simply requires more programming effort.
+* Maximum message size is limited by MTU. Modern RDMA compatible NICs supports MTU of size 2KB to 4KB, which means message of size larger than 4KB needs to be broken down into smaller pieces at the sender and re-assembled at the receiver. It simply requires more programming effort.
 
 * Each message sent using UD has a Global Routing Header (GRH) of 40B long. Even if your message is of size 8B, the total amount of data needs to be sent is at least 48B.
 
-* Out-of-order message delivery. Different RC, the message order is not guaranteed. In case where message order is important, programmers need to keep track of the message order by themselves.
+* Out-of-order message delivery. Different from RC, the message order is not guaranteed. In case where message order is important, programmers need to keep track of the message order by themselves.
 
 * Unreliable message delivery. Although in today's datacenter environment, package drop is rare, unless applications allow message drops, tracking message delivery and re-transmission scheme all need to be implemented using software.
 
-In my opinion, unless the application allows message drops, does not care about the order of message delivery and always has message size less than the MTU, using UD requires re-implement existing hardware logic (used for RC) in software, which leads to more programming effort and potentially worse performance.     
+In my opinion, unless the application allows message drops, does not care about the order of message delivery and always has message size less than the MTU, using UD requires re-implement existing hardware logic (used for RC QP) in software, which leads to more programming effort and potentially worse performance.     
 
 ### Polling incoming messages when using RDMA write
 
