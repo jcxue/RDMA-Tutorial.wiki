@@ -150,6 +150,10 @@ If one needs to send out N messages, a common practice is call ```ibv_post_send`
 
 However, if one needs to send out multiple messages to different destinations, thus involves more than one QPs, these messages cannot be batched. Under this constraint, messages can be batched must use the same QP. Therefore, there exists an alternative approach: if those outgoing messages are sent to the same QP, packing these messages into one big message at the sender and unpack them at the receiver. Sending one big message is even more efficient than batching. However, it involves packing and unpacking at both ends. We will not discuss this approach further in this tutorial. 
 
+A comparison of the throughput performance for different optimization techniques is shown in the following figure. Data are collected using 8B messages (for write batch, batch size is chosen to be 4). Write performs better than send/recv. Write inline and write are similar, while batching has better performance when the number of concurrent messages is small.
+
+[[images/2.png]]
+
 In the following figure, we show how the batch size affects throughput performance. The data are collected using 8B messages and maximum of 64 concurrent messages.
 
 [[images/3.png]]
@@ -165,10 +169,6 @@ SRQ is created using ```ibv_create_srq```. When QP is created, specify the SRQ t
 When SRQ is used, the source of the incoming message is implicit. There are multiple ways to determine the source of the incoming message, the solution adopted by this tutorial is by embedding the rank of the QP inside the ```imm_data```, which is a 4B data sent along with the actual message. In order to send message along with a ```imm_data``` field, the ```ibv_send_wr.op_code``` needs to be set to ```IBV_WR_SEND_WITH_IMM```.
 
 One big limitation of SRQ is that a single SRQ only supports one message size, which is fundamental, because receives are served in FIFO order. To deal messages of variable sizes, either use one SRQ which accommodates the maximum message size or multiple SRQs each accommodates a different message size.
-
-A comparison of the throughput performance for different optimization techniques is shown in the following figure. Data are collected using 8B messages (for write batch, batch size is chosen to be 4). Write performs better than send/recv. Write inline and write are similar, while batching has better performance when the number of concurrent messages is small.
-
-[[images/2.png]]
 
 
 ## Example 5: use DCT
